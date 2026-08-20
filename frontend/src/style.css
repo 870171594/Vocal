@@ -59,6 +59,9 @@ button.primary { color: #fff; border-color: #39342d; background: #39342d; }
 .word { font-size: 1.08rem; font-weight: 800; }
 .meta { overflow: hidden; color: #7b7368; font-size: .86rem; text-overflow: ellipsis; white-space: nowrap; }
 .delete { padding: .35rem .5rem; color: #a33d35; border: 0; background: transparent; font-size: .78rem; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: 1rem; }
+.pagination button { padding: .5rem .8rem; }
+.pagination span { color: #70685c; font-size: .85rem; font-weight: 650; }
 
 .tag { display: inline-flex; align-items: center; width: fit-content; padding: .22rem .55rem; border-radius: 99px; font-size: .75rem; font-weight: 800; }
 .freq-高 { color: #a53c32; background: #fee9e5; }
@@ -81,6 +84,8 @@ button.primary { color: #fff; border-color: #39342d; background: #39342d; }
 .review-modes { display: flex; gap: .35rem; margin-bottom: .75rem; padding: .3rem; border-radius: 14px; background: #e9e3d6; }
 .review-modes button { flex: 1; border: 0; background: transparent; color: #756d61; }
 .review-modes button.active { color: #29251f; background: #fff; box-shadow: 0 2px 8px #312a1d12; }
+.review-filter { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; color: #70685c; font-size: .85rem; font-weight: 700; }
+.review-filter .sort-select { min-width: 13rem; }
 .review-meta { display: flex; align-items: center; justify-content: space-between; margin: .45rem 0 .2rem; color: #8a8175; font-size: .8rem; }
 .review-type { margin: 0; }
 .grid { display: flex; flex-flow: row wrap; justify-content: center; gap: .55rem; width: 100%; margin: .5rem auto 1rem; }
@@ -110,4 +115,6 @@ button.primary { color: #fff; border-color: #39342d; background: #39342d; }
   .delete { grid-column: 2; }
   .list-tools { align-items: stretch; flex-direction: column; }
   .sort-select { width: 100%; }
+  .review-filter { align-items: stretch; flex-direction: column; gap: .4rem; }
+  .review-filter .sort-select { min-width: 0; }
 }

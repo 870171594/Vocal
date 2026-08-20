@@ -39,6 +39,13 @@ export function patchWord(id, body) {
   })
 }
 
+export function reviewWord(id, result) {
+  return request(`/api/words/${id}/review`, {
+    method: 'POST',
+    body: JSON.stringify({ result }),
+  })
+}
+
 export function deleteWord(id) {
   return request(`/api/words/${id}`, { method: 'DELETE' })
 }

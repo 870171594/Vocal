@@ -1,7 +1,9 @@
 import json
 import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from dotenv import load_dotenv
@@ -39,6 +41,10 @@ class WordPatch(BaseModel):
     wrong: int | None = None
 
 
+class ReviewIn(BaseModel):
+    result: Literal["correct", "hinted", "forgot"]
+
+
 def conn():
     DB.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB)
@@ -66,6 +72,9 @@ def init():
             "frequency": "TEXT",
             "example": "TEXT",
             "enriched": "INTEGER DEFAULT 0",
+            "review_streak": "INTEGER DEFAULT 0",
+            "last_reviewed_at": "TEXT",
+            "next_review_at": "TEXT",
         }.items():
             if name not in columns:
                 c.execute(f"ALTER TABLE words ADD COLUMN {name} {definition}")
@@ -128,7 +137,7 @@ def enrich_words():
             "SELECT id, word FROM words WHERE enriched = 0 ORDER BY id"
         ).fetchall()
     if not pending:
-        return {"updated": 0, "words": []}
+        return {"updated": 0, "total": 0, "words": []}
 
     result = enrich([r["word"] for r in pending])
     ids = {r["word"].lower(): r["id"] for r in pending}
@@ -152,7 +161,7 @@ def enrich_words():
                 values,
             )
             updated.append(row(c.execute("SELECT * FROM words WHERE id = ?", (wid,)).fetchone()))
-    return {"updated": len(updated), "words": updated}
+    return {"updated": len(updated), "total": len(pending), "words": updated}
 
 
 @app.get("/api/words/{wid}")
@@ -190,6 +199,41 @@ def patch_word(wid: int, body: WordPatch):
         c.execute(
             "UPDATE words SET pos = ?, meaning = ?, wrong = ? WHERE id = ?",
             (pos, meaning, wrong, wid),
+        )
+        return row(c.execute("SELECT * FROM words WHERE id = ?", (wid,)).fetchone())
+
+
+@app.post("/api/words/{wid}/review")
+def review_word(wid: int, body: ReviewIn):
+    with conn() as c:
+        r = c.execute("SELECT * FROM words WHERE id = ?", (wid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "not found")
+
+        now = datetime.now(timezone.utc)
+        wrong = r["wrong"]
+        if body.result == "forgot":
+            streak = 0
+            interval = 1
+            wrong += 1
+        elif body.result == "hinted":
+            streak = 1
+            interval = 2
+        else:
+            streak = r["review_streak"] + 1
+            interval = (1, 3, 7, 14, 30)[min(streak, 5) - 1]
+
+        c.execute(
+            """UPDATE words
+            SET wrong = ?, review_streak = ?, last_reviewed_at = ?, next_review_at = ?
+            WHERE id = ?""",
+            (
+                wrong,
+                streak,
+                now.strftime("%Y-%m-%d %H:%M:%S"),
+                (now + timedelta(days=interval)).strftime("%Y-%m-%d %H:%M:%S"),
+                wid,
+            ),
         )
         return row(c.execute("SELECT * FROM words WHERE id = ?", (wid,)).fetchone())
 

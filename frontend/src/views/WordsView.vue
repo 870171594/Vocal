@@ -1,11 +1,13 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { addWord, deleteWord, enrichWords, listWords } from '../api.js'
 
+const PAGE_SIZE = 20
 const words = ref([])
 const wordInput = ref('')
 const searchInput = ref('')
 const sortBy = ref('created')
+const page = ref(1)
 const saving = ref(false)
 const querying = ref(false)
 const msg = ref('')
@@ -26,6 +28,16 @@ const filteredWords = computed(() => {
     return items.sort((a, b) => Number(b.wrong || 0) - Number(a.wrong || 0) || b.id - a.id)
   }
   return items.sort((a, b) => b.id - a.id)
+})
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredWords.value.length / PAGE_SIZE)))
+const pagedWords = computed(() => {
+  const start = (page.value - 1) * PAGE_SIZE
+  return filteredWords.value.slice(start, start + PAGE_SIZE)
+})
+
+watch([searchInput, sortBy], () => (page.value = 1))
+watch(pageCount, (count) => {
+  if (page.value > count) page.value = count
 })
 
 async function load() {
@@ -60,7 +72,7 @@ async function query() {
   err.value = ''
   try {
     const result = await enrichWords()
-    msg.value = result.updated ? `已补全 ${result.updated} 个单词` : '没有待查询单词'
+    msg.value = result.total ? `成功查询${result.updated}/${result.total}个` : '没有待查询单词'
     await load()
   } catch (e) {
     err.value = e.message || '查询失败'
@@ -111,7 +123,7 @@ load()
   </div>
 
   <ul class="list">
-    <li v-for="item in filteredWords" :key="item.id">
+    <li v-for="item in pagedWords" :key="item.id">
       <RouterLink class="word-link" :to="`/words/${item.id}`">
         <span class="word">{{ item.word }}</span>
         <span class="meta">{{ item.meaning || '等待查询' }}</span>
@@ -120,6 +132,11 @@ load()
       <button class="delete" @click="remove(item.id)">删除</button>
     </li>
   </ul>
+  <nav v-if="filteredWords.length > PAGE_SIZE" class="pagination" aria-label="词库分页">
+    <button :disabled="page === 1" @click="page -= 1">上一页</button>
+    <span>第 {{ page }} / {{ pageCount }} 页</span>
+    <button :disabled="page === pageCount" @click="page += 1">下一页</button>
+  </nav>
   <p v-if="!words.length" class="empty">词库还是空的，先存一个新词。</p>
   <p v-else-if="!filteredWords.length" class="empty">没有找到“{{ searchInput.trim() }}”</p>
 </template>
