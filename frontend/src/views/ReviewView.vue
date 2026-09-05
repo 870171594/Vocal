@@ -1,7 +1,9 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { listWords, reviewWord } from '../api.js'
 import PhoneKeyboard from '../components/PhoneKeyboard.vue'
+
+const PERSIST_KEY = 'vocal-review-session'
 
 const mode = ref('spell')
 const dateFilter = ref('today')
@@ -78,6 +80,55 @@ function shuffle(items) {
     ;[items[i], items[j]] = [items[j], items[i]]
   }
   return items
+}
+
+function persist() {
+  try {
+    if (!card.value || !queue.value.length || position.value >= queue.value.length) {
+      sessionStorage.removeItem(PERSIST_KEY)
+      return
+    }
+    const state = {
+      queue: queue.value.map((word) => ({ ...word })),
+      position: position.value,
+      mode: mode.value,
+      letters: letters.value.slice(),
+      focusIdx: focusIdx.value,
+      hinted: hinted.value,
+      revealed: revealed.value,
+      correct: correct.value,
+      reviewed: reviewed.value,
+      reviewResult: reviewResult.value,
+    }
+    sessionStorage.setItem(PERSIST_KEY, JSON.stringify(state))
+  } catch {
+    /* storage unavailable — ignore */
+  }
+}
+
+function restoreSession() {
+  try {
+    const raw = sessionStorage.getItem(PERSIST_KEY)
+    if (!raw) return false
+    const saved = JSON.parse(raw)
+    if (!saved || !Array.isArray(saved.queue) || !saved.queue.length) return false
+    if (typeof saved.position !== 'number' || saved.position < 0 || saved.position >= saved.queue.length) return false
+    queue.value = saved.queue
+    position.value = saved.position
+    mode.value = saved.mode === 'card' ? 'card' : 'spell'
+    letters.value = Array.isArray(saved.letters) ? saved.letters.slice(0, queue.value[position.value].word.length) : []
+    focusIdx.value = Math.min(saved.focusIdx ?? 0, Math.max(letters.value.length - 1, 0))
+    hinted.value = !!saved.hinted
+    revealed.value = !!saved.revealed
+    correct.value = !!saved.correct
+    reviewed.value = !!saved.reviewed
+    reviewResult.value = saved.reviewResult || ''
+    card.value = queue.value[position.value]
+    msg.value = '已恢复上次的复习进度'
+    return true
+  } catch {
+    return false
+  }
 }
 
 async function start() {
@@ -302,10 +353,27 @@ function onKeydown(event) {
   }
 }
 
+watch(
+  [
+    () => mode.value,
+    () => card.value?.id ?? null,
+    () => position.value,
+    () => letters.value.join(''),
+    () => focusIdx.value,
+    () => hinted.value,
+    () => revealed.value,
+    () => correct.value,
+    () => reviewed.value,
+    () => reviewResult.value,
+  ],
+  persist,
+)
+
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   syncMobile()
   mobileQuery?.addEventListener('change', syncMobile)
+  restoreSession()
   listWords().then((words) => {
     reviewWords.value = (words || []).filter((word) => word.enriched)
   }).catch(() => {
